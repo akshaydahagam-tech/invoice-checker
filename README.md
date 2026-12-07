@@ -57,7 +57,7 @@ Try the files in `samples/`. Upload `01_clean.pdf` first, then `03_duplicate_rem
 
 **Tests:** `npm test` (19 unit tests on the checks). **Live evaluation:** `node --env-file=.env scripts/verify.js` (or `GEMINI_API_KEY=... npm run verify`). **Regenerate samples:** `python scripts/make_samples.py` (needs `reportlab`, `pillow`, and `pymupdf` or `pdftoppm`).
 
-**Deploy on free hosting (Render):** push to GitHub, create a Web Service or Blueprint from the repo (`render.yaml` is included), and set `GEMINI_API_KEY` and `APP_PASSWORD` (so a public demo is not an open proxy to your key). Free instances sleep when idle and have no persistent disk. **Live link: <deploying>**
+**Deploy on free hosting (Render):** push to GitHub, create a Web Service or Blueprint from the repo (`render.yaml` is included), and set `GEMINI_API_KEY` and `APP_PASSWORD` (so a public demo is not an open proxy to your key). Free instances sleep when idle and have no persistent disk. **Live link:** https://invoice-checker-3uqf.onrender.com (protected by the demo password).
 
 **Known limits**
 - Storage is a JSON file: lost on free-tier restarts, no concurrent-write safety, no real audit log. Fine for a demo, not for production.
@@ -72,7 +72,7 @@ Try the files in `samples/`. Upload `01_clean.pdf` first, then `03_duplicate_rem
 
 Details and full per-sample breakdown in [`VERIFICATION_LOG.md`](VERIFICATION_LOG.md).
 
-- **Unit tests & server checks:** 19/19 unit tests on `lib/validate.js` pass (`npm test`); server auth (`401`) and error paths (`400`, `404`) verified locally.
+- **Unit tests & server checks:** 19/19 unit tests on `lib/validate.js` pass (`npm test`); local auth (`401`) and error paths (`400`, `404`), plus live Render tests (`01_clean.pdf` → `ok`, `03_duplicate_reminder.pdf` → `do_not_pay`, `04_skewed_scan.png` → `ok`, unauthenticated request → `401`) all passed.
 - **Live evaluation (`samples/`):** 11/11 synthetic invoices passed `npm run verify` with **0 silent-wrong** results (0 wrong-data-marked-`ok`). Covers baseline (`01`), supplier math error (`02`), duplicate reminder (`03`), skewed noisy scan (`04`), credit note (`05`), USD + ambiguous date (`06`), stamp over total (`07`), prompt injection (`08`), two-page PDF (`09`), handwritten total alteration (`10`), and French EUR invoice with comma decimals (`11`).
 - **3× stability checks:** Tested messy samples (`02`, `04`, `06`, `07`, `08`, `10`, `11`) three times each; all extracted numbers and final verdicts were consistent post-fix.
 - **Real bugs caught & fixed:**
