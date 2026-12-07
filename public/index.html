@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice Checker</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1b1f24; --mute:#5b6570; --line:#dde1e6;
+          --ok:#14703a; --okbg:#e5f4ec; --warn:#8a5a00; --warnbg:#fdf1d8; --bad:#a3211b; --badbg:#fbe4e2; --acc:#1d4f91; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:14px 20px; display:flex; gap:16px; align-items:center; }
+  header h1 { font-size:18px; margin:0; }
+  main { max-width:1100px; margin:20px auto; padding:0 16px; display:grid; gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  #drop { border:2px dashed var(--line); text-align:center; padding:28px; border-radius:10px; cursor:pointer; }
+  #drop:focus, #drop.over { border-color:var(--acc); outline:none; background:#eef4fb; }
+  button { font:inherit; padding:9px 16px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  button.primary { background:var(--acc); color:#fff; border-color:var(--acc); }
+  button.danger { color:var(--bad); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .banner { padding:14px 16px; border-radius:10px; font-weight:600; }
+  .banner.ok { background:var(--okbg); color:var(--ok); }
+  .banner.needs_review { background:var(--warnbg); color:var(--warn); }
+  .banner.do_not_pay { background:var(--badbg); color:var(--bad); }
+  .banner small { display:block; font-weight:400; margin-top:2px; }
+  ul.flags { list-style:none; padding:0; margin:12px 0 0; display:grid; gap:8px; }
+  ul.flags li { padding:10px 12px; border-radius:8px; border-left:5px solid; }
+  li.block { background:var(--badbg); border-color:var(--bad); }
+  li.review { background:var(--warnbg); border-color:var(--warn); }
+  table { width:100%; border-collapse:collapse; }
+  th,td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--mute); font-weight:600; font-size:13px; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  tr.flagged td { background:var(--warnbg); }
+  .ev { color:var(--mute); font-size:13px; }
+  .pill { font-size:12px; padding:2px 8px; border-radius:99px; background:var(--line); }
+  .pill.low { background:var(--warnbg); color:var(--warn); }
+  textarea { width:100%; font:inherit; padding:8px; border:1px solid var(--line); border-radius:8px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .sr { position:absolute; left:-9999px; }
+  #err { color:var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Invoice Checker</h1>
+  <span class="ev">AI reads it. Rules check it. A person approves it.</span>
+  <span style="flex:1"></span>
+  <input id="pw" type="password" placeholder="Demo password (if set)" aria-label="Demo password" style="padding:6px 8px">
+</header>
+<main>
+  <div class="card">
+    <div id="drop" tabindex="0" role="button" aria-label="Choose an invoice file to upload">
+      <strong>Drop an invoice here</strong> or press to choose a file<br>
+      <span class="ev">PDF, PNG or JPG, up to 10 MB</span>
+      <input id="file" type="file" accept="application/pdf,image/*" class="sr" aria-hidden="true" tabindex="-1">
+    </div>
+    <p id="err" role="alert"></p>
+    <p id="busy" class="ev" hidden>Reading invoice…</p>
+  </div>
+
+  <section id="result" class="card" hidden aria-live="polite"></section>
+
+  <section class="card">
+    <h2 style="margin-top:0;font-size:16px">This session</h2>
+    <table><thead><tr><th>File</th><th>Supplier</th><th class="num">Total</th><th>Check</th><th>Decision</th></tr></thead>
+    <tbody id="hist"></tbody></table>
+  </section>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const VERDICT = {
+  ok: ["Looks safe to approve", "All checks passed. A clerk still makes the final call."],
+  needs_review: ["Needs a human look", "Check the highlighted items against the original before approving."],
+  do_not_pay: ["Do not pay: likely duplicate", "This matches something already seen. Do not approve unless you can explain why."],
+};
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const money = (n) => (typeof n === "number" ? n.toLocaleString("en-GB", { style: "currency", currency: "GBP" }) : "—");
+const headers = () => ($("#pw").value ? { "x-app-password": $("#pw").value } : {});
+let current = null;
+
+$("#drop").onclick = () => $("#file").click();
+$("#drop").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#file").click(); } };
+$("#drop").ondragover = (e) => { e.preventDefault(); $("#drop").classList.add("over"); };
+$("#drop").ondragleave = () => $("#drop").classList.remove("over");
+$("#drop").ondrop = (e) => { e.preventDefault(); $("#drop").classList.remove("over"); if (e.dataTransfer.files[0]) send(e.dataTransfer.files[0]); };
+$("#file").onchange = (e) => e.target.files[0] && send(e.target.files[0]);
+
+async function send(file) {
+  $("#err").textContent = ""; $("#busy").hidden = false; $("#result").hidden = true;
+  const fd = new FormData(); fd.append("invoice", file);
+  try {
+    const r = await fetch("/api/extract", { method: "POST", body: fd, headers: headers() });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "Failed");
+    current = j; render(j); loadHistory();
+  } catch (e) { $("#err").textContent = e.message; }
+  $("#busy").hidden = true; $("#file").value = "";
+}
+
+function fieldRow(label, key, f, flaggedFields, fmt = (v) => v) {
+  const x = f[key] || {};
+  const low = typeof x.confidence === "number" && x.confidence < 0.8;
+  const bad = flaggedFields.has(key);
+  return `<tr class="${bad ? "flagged" : ""}">
+    <th scope="row">${label}</th>
+    <td>${x.value == null ? '<em class="ev">not found</em>' : esc(fmt(x.value))}</td>
+    <td>${typeof x.confidence === "number" ? `<span class="pill ${low ? "low" : ""}">${Math.round(x.confidence * 100)}%</span>` : ""}</td>
+    <td class="ev">${esc(x.evidence ?? "")}</td></tr>`;
+}
+
+function render(j) {
+  const [title, sub] = VERDICT[j.verdict];
+  const f = j.extracted.fields;
+  const flagged = new Set(j.flags.map((x) => x.field).filter(Boolean));
+  const lines = j.extracted.line_items || [];
+  $("#result").hidden = false;
+  $("#result").innerHTML = `
+    <div class="banner ${j.verdict}">${title}<small>${sub}</small></div>
+    ${j.flags.length ? `<ul class="flags">${j.flags.map((x) => `<li class="${x.severity}"><strong>${x.severity === "block" ? "Stop" : "Check"}:</strong> ${esc(x.message)}</li>`).join("")}</ul>` : ""}
+    <h3>Extracted fields</h3>
+    <table><thead><tr><th>Field</th><th>Value</th><th>Confidence</th><th>Seen on document</th></tr></thead><tbody>
+      ${fieldRow("Supplier", "vendor_name", f, flagged)}
+      ${fieldRow("Invoice number", "invoice_number", f, flagged)}
+      ${fieldRow("Invoice date", "invoice_date", f, flagged)}
+      ${fieldRow("Due date", "due_date", f, flagged)}
+      ${fieldRow("PO number", "po_number", f, flagged)}
+      ${fieldRow("Currency", "currency", f, flagged)}
+      ${fieldRow("Subtotal", "subtotal", f, flagged, money)}
+      ${fieldRow("VAT", "tax_total", f, flagged, money)}
+      ${fieldRow("Total", "total", f, flagged, money)}
+      ${fieldRow("Bank details", "bank_sort_code_and_account", f, flagged)}
+    </tbody></table>
+    <h3>Line items (${lines.length})</h3>
+    <table><thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount</th></tr></thead><tbody>
+      ${lines.map((l) => `<tr><td>${esc(l.description)}</td><td class="num">${l.quantity ?? "—"}</td><td class="num">${money(l.unit_price)}</td><td class="num">${money(l.line_total)}</td></tr>`).join("") || '<tr><td colspan="4" class="ev">None found</td></tr>'}
+    </tbody></table>
+    <div style="margin-top:16px">
+      <label for="note"><strong>Note</strong> <span class="ev">${j.verdict === "ok" ? "(optional)" : "(required to approve a flagged invoice)"}</span></label>
+      <textarea id="note" rows="2"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" id="approve">Approve</button>
+        <button class="danger" id="reject">Reject</button>
+        <span id="decided" class="ev"></span>
+      </div>
+    </div>`;
+  $("#approve").onclick = () => decide("approved");
+  $("#reject").onclick = () => decide("rejected");
+}
+
+async function decide(status) {
+  const r = await fetch("/api/decision", { method: "POST", headers: { "content-type": "application/json", ...headers() },
+    body: JSON.stringify({ id: current.id, status, note: $("#note").value }) });
+  const j = await r.json();
+  if (!r.ok) { $("#decided").textContent = j.error; return; }
+  $("#decided").textContent = `Recorded: ${status}.`;
+  $("#approve").disabled = $("#reject").disabled = true;
+  loadHistory();
+}
+
+async function loadHistory() {
+  const r = await fetch("/api/history", { headers: headers() });
+  if (!r.ok) return;
+  const rows = await r.json();
+  $("#hist").innerHTML = rows.map((x) => `<tr><td>${esc(x.label)}</td><td>${esc(x.vendor ?? "—")}</td>
+    <td class="num">${money(x.total)}</td><td>${esc(x.verdict.replace("_", " "))}</td><td>${esc(x.status)}</td></tr>`).join("");
+}
+loadHistory();
+</script>
+</body>
+</html>
