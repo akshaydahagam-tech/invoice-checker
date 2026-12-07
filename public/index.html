@@ -3,83 +3,408 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Invoice Checker</title>
+<title>Invoice Checker · Accounts Payable</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --ink:#1b1f24; --mute:#5b6570; --line:#dde1e6;
-          --ok:#14703a; --okbg:#e5f4ec; --warn:#8a5a00; --warnbg:#fdf1d8; --bad:#a3211b; --badbg:#fbe4e2; --acc:#1d4f91; }
+  :root {
+    --bg: #f1f4f8;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --mute: #475569;
+    --subtle: #64748b;
+    --line: #dbe2ea;
+    --line-soft: #eef2f6;
+    --ok: #0f6b3a;
+    --okbg: #e7f6ee;
+    --okbd: #a7dfc0;
+    --warn: #8a4b00;
+    --warnbg: #fef4dc;
+    --warnbd: #f5d184;
+    --bad: #9f1d1d;
+    --badbg: #fde8e8;
+    --badbd: #f4b4b4;
+    --acc: #163a70;
+    --acc-hover: #102b54;
+    --acc-soft: #edf3fb;
+    --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 20px rgba(15, 23, 42, 0.04);
+    --radius: 12px;
+  }
   * { box-sizing: border-box; }
-  body { margin:0; font:16px/1.5 system-ui,sans-serif; background:var(--bg); color:var(--ink); }
-  header { background:#fff; border-bottom:1px solid var(--line); padding:14px 20px; display:flex; gap:16px; align-items:center; }
-  header h1 { font-size:18px; margin:0; }
-  main { max-width:1100px; margin:20px auto; padding:0 16px; display:grid; gap:16px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
-  #drop { border:2px dashed var(--line); text-align:center; padding:28px; border-radius:10px; cursor:pointer; }
-  #drop:focus, #drop.over { border-color:var(--acc); outline:none; background:#eef4fb; }
-  button { font:inherit; padding:9px 16px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; }
-  button.primary { background:var(--acc); color:#fff; border-color:var(--acc); }
-  button.danger { color:var(--bad); }
-  button:disabled { opacity:.5; cursor:not-allowed; }
-  .banner { padding:14px 16px; border-radius:10px; font-weight:600; }
-  .banner.ok { background:var(--okbg); color:var(--ok); }
-  .banner.needs_review { background:var(--warnbg); color:var(--warn); }
-  .banner.do_not_pay { background:var(--badbg); color:var(--bad); }
-  .banner small { display:block; font-weight:400; margin-top:2px; }
-  ul.flags { list-style:none; padding:0; margin:12px 0 0; display:grid; gap:8px; }
-  ul.flags li { padding:10px 12px; border-radius:8px; border-left:5px solid; }
-  li.block { background:var(--badbg); border-color:var(--bad); }
-  li.review { background:var(--warnbg); border-color:var(--warn); }
-  table { width:100%; border-collapse:collapse; }
-  th,td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { color:var(--mute); font-weight:600; font-size:13px; }
-  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
-  tr.flagged td { background:var(--warnbg); }
-  .ev { color:var(--mute); font-size:13px; }
-  .pill { font-size:12px; padding:2px 8px; border-radius:99px; background:var(--line); }
-  .pill.low { background:var(--warnbg); color:var(--warn); }
-  textarea { width:100%; font:inherit; padding:8px; border:1px solid var(--line); border-radius:8px; }
-  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
-  .sr { position:absolute; left:-9999px; }
-  #err { color:var(--bad); }
+  body {
+    margin: 0;
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+
+  header {
+    background: #ffffff;
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .header-inner {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 12px 20px;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+  .brand img { width: 38px; height: 38px; display: block; flex-shrink: 0; }
+  .brand-text h1 { font-size: 17px; font-weight: 700; margin: 0; letter-spacing: -0.01em; color: var(--acc); }
+  .brand-text p { margin: 0; font-size: 12.5px; color: var(--mute); }
+  .spacer { flex: 1; }
+
+  .pw-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 5px 10px;
+  }
+  .pw-box label { font-size: 12px; font-weight: 600; color: var(--mute); }
+  .pw-box input {
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 13px;
+    color: var(--ink);
+    width: 150px;
+    padding: 2px 4px;
+  }
+  .pw-box input:focus { outline: none; }
+
+  main {
+    max-width: 1240px;
+    margin: 22px auto 40px;
+    padding: 0 20px;
+    display: grid;
+    gap: 18px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+  }
+  .section-title {
+    margin: 0 0 12px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  #drop {
+    border: 2px dashed #b9c6d8;
+    background: #fafcff;
+    text-align: center;
+    padding: 32px 20px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+  #drop:hover, #drop.over, #drop:focus-visible {
+    border-color: var(--acc);
+    background: var(--acc-soft);
+  }
+  .drop-icon {
+    width: 44px;
+    height: 44px;
+    margin: 0 auto 10px;
+    border-radius: 50%;
+    background: var(--acc-soft);
+    color: var(--acc);
+    display: grid;
+    place-items: center;
+  }
+  .drop-title { font-size: 15px; font-weight: 600; color: var(--ink); }
+  .drop-sub { font-size: 13px; color: var(--mute); margin-top: 4px; }
+  .format-pills { display: flex; justify-content: center; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: var(--line-soft);
+    color: var(--mute);
+    border: 1px solid var(--line);
+  }
+
+  #err { margin: 10px 0 0; color: var(--bad); font-size: 13.5px; font-weight: 500; }
+  #err:empty { display: none; }
+  #busy {
+    margin: 12px 0 0;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: var(--acc-soft);
+    color: var(--acc);
+    font-size: 13.5px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  #busy[hidden] { display: none; }
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2.5px solid rgba(22, 58, 112, 0.25);
+    border-top-color: var(--acc);
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .banner {
+    padding: 16px 18px;
+    border-radius: 10px;
+    border: 1px solid;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .banner.ok { background: var(--okbg); color: var(--ok); border-color: var(--okbd); }
+  .banner.needs_review { background: var(--warnbg); color: var(--warn); border-color: var(--warnbd); }
+  .banner.do_not_pay { background: var(--badbg); color: var(--bad); border-color: var(--badbd); }
+  .banner-icon { flex-shrink: 0; margin-top: 2px; }
+  .banner-title { font-size: 16px; font-weight: 700; margin: 0; }
+  .banner-sub { font-size: 13.5px; margin: 2px 0 0; opacity: 0.95; }
+
+  ul.flags { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }
+  ul.flags li {
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid;
+    border-left-width: 4px;
+    font-size: 13.5px;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  li.block { background: var(--badbg); border-color: var(--badbd); border-left-color: var(--bad); color: #6e1414; }
+  li.review { background: var(--warnbg); border-color: var(--warnbd); border-left-color: var(--warn); color: #663800; }
+  .flag-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.7);
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.95fr);
+    gap: 20px;
+    margin-top: 18px;
+    align-items: start;
+  }
+  @media (max-width: 920px) {
+    .workspace { grid-template-columns: 1fr; }
+  }
+
+  .preview-box {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #f8fafc;
+    position: sticky;
+    top: 80px;
+  }
+  .preview-head {
+    padding: 9px 12px;
+    background: var(--line-soft);
+    border-bottom: 1px solid var(--line);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--mute);
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .preview-body { padding: 10px; text-align: center; }
+  .preview-body img { max-width: 100%; max-height: 620px; border-radius: 6px; border: 1px solid var(--line); }
+  .preview-body iframe { width: 100%; height: 600px; border: 0; border-radius: 6px; background: #fff; }
+
+  .subhead { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--mute); margin: 18px 0 8px; }
+  .subhead:first-child { margin-top: 0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  thead th { color: var(--mute); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; border-bottom: 1px solid var(--line); }
+  tbody th[scope="row"] { font-weight: 600; color: var(--mute); width: 24%; font-size: 13.5px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.flagged td, tr.flagged th { background: #fff8e6; }
+  tr.flagged th { color: var(--warn); }
+  .ev { color: var(--subtle); font-size: 12.5px; word-break: break-word; }
+
+  .pill {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-variant-numeric: tabular-nums;
+  }
+  .pill.high { background: var(--okbg); color: var(--ok); }
+  .pill.low { background: var(--warnbg); color: var(--warn); }
+  .badge {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 9px;
+    border-radius: 99px;
+    border: 1px solid transparent;
+  }
+  .badge.ok, .badge.approved { background: var(--okbg); color: var(--ok); border-color: var(--okbd); }
+  .badge.needs_review { background: var(--warnbg); color: var(--warn); border-color: var(--warnbd); }
+  .badge.do_not_pay, .badge.rejected { background: var(--badbg); color: var(--bad); border-color: var(--badbd); }
+  .badge.pending { background: var(--line-soft); color: var(--mute); border-color: var(--line); }
+
+  .decision-panel {
+    margin-top: 20px;
+    padding: 16px;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1px solid var(--line);
+  }
+  textarea {
+    width: 100%;
+    margin-top: 6px;
+    font: inherit;
+    padding: 9px 11px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    resize: vertical;
+  }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  button {
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 9px 18px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+  }
+  button:hover:not(:disabled) { background: var(--line-soft); }
+  button.primary { background: var(--acc); color: #fff; border-color: var(--acc); }
+  button.primary:hover:not(:disabled) { background: var(--acc-hover); }
+  button.danger { color: var(--bad); border-color: var(--badbd); background: #fff; }
+  button.danger:hover:not(:disabled) { background: var(--badbg); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .sr { position: absolute; left: -9999px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Invoice Checker</h1>
-  <span class="ev">AI reads it. Rules check it. A person approves it.</span>
-  <span style="flex:1"></span>
-  <input id="pw" type="password" placeholder="Demo password (if set)" aria-label="Demo password" style="padding:6px 8px">
+  <div class="header-inner">
+    <div class="brand">
+      <img src="/logo.svg" alt="Invoice Checker logo">
+      <div class="brand-text">
+        <h1>Invoice Checker</h1>
+        <p>Accounts Payable · AI reads it, deterministic rules judge it, a person approves it</p>
+      </div>
+    </div>
+    <span class="spacer"></span>
+    <div class="pw-box">
+      <label for="pw">Demo access</label>
+      <input id="pw" type="password" placeholder="Password (if set)" aria-label="Demo password">
+    </div>
+  </div>
 </header>
+
 <main>
-  <div class="card">
+  <section class="card" aria-label="Upload invoice">
     <div id="drop" tabindex="0" role="button" aria-label="Choose an invoice file to upload">
-      <strong>Drop an invoice here</strong> or press to choose a file<br>
-      <span class="ev">PDF, PNG or JPG, up to 10 MB</span>
+      <div class="drop-icon" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+      </div>
+      <div class="drop-title">Drop a supplier invoice here, or click to browse</div>
+      <div class="drop-sub">Checked automatically for arithmetic errors, duplicate payments, foreign currency, and altered figures.</div>
+      <div class="format-pills">
+        <span class="tag">PDF</span>
+        <span class="tag">PNG</span>
+        <span class="tag">JPG / WebP</span>
+        <span class="tag">Max 10 MB</span>
+      </div>
       <input id="file" type="file" accept="application/pdf,image/*" class="sr" aria-hidden="true" tabindex="-1">
     </div>
     <p id="err" role="alert"></p>
-    <p id="busy" class="ev" hidden>Reading invoice…</p>
-  </div>
+    <div id="busy" hidden><span class="spinner" aria-hidden="true"></span>Reading invoice and running checks…</div>
+  </section>
 
   <section id="result" class="card" hidden aria-live="polite"></section>
 
   <section class="card">
-    <h2 style="margin-top:0;font-size:16px">This session</h2>
-    <table><thead><tr><th>File</th><th>Supplier</th><th class="num">Total</th><th>Check</th><th>Decision</th></tr></thead>
-    <tbody id="hist"></tbody></table>
+    <h2 class="section-title">
+      <span>This session</span>
+      <span class="ev" id="hist-count"></span>
+    </h2>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr><th>File</th><th>Supplier</th><th class="num">Total</th><th>Check</th><th>Decision</th></tr>
+        </thead>
+        <tbody id="hist">
+          <tr><td colspan="5" class="ev">No invoices checked yet in this session.</td></tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 </main>
+
 <script>
 const $ = (s) => document.querySelector(s);
 const VERDICT = {
-  ok: ["Looks safe to approve", "All checks passed. A clerk still makes the final call."],
-  needs_review: ["Needs a human look", "Check the highlighted items against the original before approving."],
-  do_not_pay: ["Do not pay: likely duplicate", "This matches something already seen. Do not approve unless you can explain why."],
+  ok: ["Looks safe to approve", "All deterministic checks passed. A clerk still makes the final approval call."],
+  needs_review: ["Needs a human look", "Compare the highlighted items against the original document before approving."],
+  do_not_pay: ["Do not pay: likely duplicate", "Matches an invoice already seen. Reject unless you record a valid explanation."],
 };
+const ICONS = {
+  ok: '<svg class="banner-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
+  needs_review: '<svg class="banner-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+  do_not_pay: '<svg class="banner-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
+};
+
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-const money = (n) => (typeof n === "number" ? n.toLocaleString("en-GB", { style: "currency", currency: "GBP" }) : "—");
+function money(n, cur = "GBP") {
+  if (typeof n !== "number") return "—";
+  try {
+    return n.toLocaleString("en-GB", { style: "currency", currency: cur || "GBP" });
+  } catch {
+    return `${cur || ""} ${n.toFixed(2)}`.trim();
+  }
+}
 const headers = () => ($("#pw").value ? { "x-app-password": $("#pw").value } : {});
 let current = null;
+let previewUrl = null;
 
+$("#pw").onchange = () => loadHistory();
 $("#drop").onclick = () => $("#file").click();
 $("#drop").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#file").click(); } };
 $("#drop").ondragover = (e) => { e.preventDefault(); $("#drop").classList.add("over"); };
@@ -89,12 +414,14 @@ $("#file").onchange = (e) => e.target.files[0] && send(e.target.files[0]);
 
 async function send(file) {
   $("#err").textContent = ""; $("#busy").hidden = false; $("#result").hidden = true;
+  if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
+  previewUrl = URL.createObjectURL(file);
   const fd = new FormData(); fd.append("invoice", file);
   try {
     const r = await fetch("/api/extract", { method: "POST", body: fd, headers: headers() });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || "Failed");
-    current = j; render(j); loadHistory();
+    current = j; render(j, file.type); loadHistory();
   } catch (e) { $("#err").textContent = e.message; }
   $("#busy").hidden = true; $("#file").value = "";
 }
@@ -106,44 +433,77 @@ function fieldRow(label, key, f, flaggedFields, fmt = (v) => v) {
   return `<tr class="${bad ? "flagged" : ""}">
     <th scope="row">${label}</th>
     <td>${x.value == null ? '<em class="ev">not found</em>' : esc(fmt(x.value))}</td>
-    <td>${typeof x.confidence === "number" ? `<span class="pill ${low ? "low" : ""}">${Math.round(x.confidence * 100)}%</span>` : ""}</td>
+    <td>${typeof x.confidence === "number" ? `<span class="pill ${low ? "low" : "high"}">${Math.round(x.confidence * 100)}%</span>` : ""}</td>
     <td class="ev">${esc(x.evidence ?? "")}</td></tr>`;
 }
 
-function render(j) {
+function render(j, mimeType) {
   const [title, sub] = VERDICT[j.verdict];
   const f = j.extracted.fields;
+  const cur = f.currency?.value || "GBP";
   const flagged = new Set(j.flags.map((x) => x.field).filter(Boolean));
   const lines = j.extracted.line_items || [];
+  const docType = (j.extracted.document_type || "invoice").replace(/_/g, " ");
+  const preview = mimeType === "application/pdf"
+    ? `<iframe src="${previewUrl}" title="Uploaded invoice PDF preview"></iframe>`
+    : `<img src="${previewUrl}" alt="Uploaded invoice preview">`;
+
   $("#result").hidden = false;
   $("#result").innerHTML = `
-    <div class="banner ${j.verdict}">${title}<small>${sub}</small></div>
-    ${j.flags.length ? `<ul class="flags">${j.flags.map((x) => `<li class="${x.severity}"><strong>${x.severity === "block" ? "Stop" : "Check"}:</strong> ${esc(x.message)}</li>`).join("")}</ul>` : ""}
-    <h3>Extracted fields</h3>
-    <table><thead><tr><th>Field</th><th>Value</th><th>Confidence</th><th>Seen on document</th></tr></thead><tbody>
-      ${fieldRow("Supplier", "vendor_name", f, flagged)}
-      ${fieldRow("Invoice number", "invoice_number", f, flagged)}
-      ${fieldRow("Invoice date", "invoice_date", f, flagged)}
-      ${fieldRow("Due date", "due_date", f, flagged)}
-      ${fieldRow("PO number", "po_number", f, flagged)}
-      ${fieldRow("Currency", "currency", f, flagged)}
-      ${fieldRow("Subtotal", "subtotal", f, flagged, money)}
-      ${fieldRow("VAT", "tax_total", f, flagged, money)}
-      ${fieldRow("Total", "total", f, flagged, money)}
-      ${fieldRow("Bank details", "bank_sort_code_and_account", f, flagged)}
-    </tbody></table>
-    <h3>Line items (${lines.length})</h3>
-    <table><thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount</th></tr></thead><tbody>
-      ${lines.map((l) => `<tr><td>${esc(l.description)}</td><td class="num">${l.quantity ?? "—"}</td><td class="num">${money(l.unit_price)}</td><td class="num">${money(l.line_total)}</td></tr>`).join("") || '<tr><td colspan="4" class="ev">None found</td></tr>'}
-    </tbody></table>
-    <div style="margin-top:16px">
-      <label for="note"><strong>Note</strong> <span class="ev">${j.verdict === "ok" ? "(optional)" : "(required to approve a flagged invoice)"}</span></label>
-      <textarea id="note" rows="2"></textarea>
-      <div class="row" style="margin-top:10px">
-        <button class="primary" id="approve">Approve</button>
-        <button class="danger" id="reject">Reject</button>
-        <span id="decided" class="ev"></span>
+    <div class="banner ${j.verdict}">
+      ${ICONS[j.verdict]}
+      <div>
+        <div class="banner-title">${title}</div>
+        <div class="banner-sub">${sub}</div>
       </div>
+    </div>
+    ${j.flags.length ? `<ul class="flags">${j.flags.map((x) => `<li class="${x.severity}"><span class="flag-code">${esc(x.code)}</span><span><strong>${x.severity === "block" ? "Stop:" : "Check:"}</strong> ${esc(x.message)}</span></li>`).join("")}</ul>` : ""}
+
+    <div class="workspace">
+      <div>
+        <h3 class="subhead">Extracted fields (${esc(docType)})</h3>
+        <table>
+          <thead><tr><th>Field</th><th>Value</th><th>Confidence</th><th>Seen on document</th></tr></thead>
+          <tbody>
+            ${fieldRow("Supplier", "vendor_name", f, flagged)}
+            ${fieldRow("Invoice number", "invoice_number", f, flagged)}
+            ${fieldRow("Invoice date", "invoice_date", f, flagged)}
+            ${fieldRow("Due date", "due_date", f, flagged)}
+            ${fieldRow("PO number", "po_number", f, flagged)}
+            ${fieldRow("Currency", "currency", f, flagged)}
+            ${fieldRow("Subtotal", "subtotal", f, flagged, (v) => money(v, cur))}
+            ${fieldRow("VAT / Tax", "tax_total", f, flagged, (v) => money(v, cur))}
+            ${fieldRow("Total", "total", f, flagged, (v) => money(v, cur))}
+            ${fieldRow("Bank details", "bank_sort_code_and_account", f, flagged)}
+          </tbody>
+        </table>
+
+        <h3 class="subhead">Line items (${lines.length})</h3>
+        <table>
+          <thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount</th></tr></thead>
+          <tbody>
+            ${lines.map((l) => `<tr><td>${esc(l.description)}</td><td class="num">${l.quantity ?? "—"}</td><td class="num">${money(l.unit_price, cur)}</td><td class="num">${money(l.line_total, cur)}</td></tr>`).join("") || '<tr><td colspan="4" class="ev">None found</td></tr>'}
+          </tbody>
+        </table>
+
+        <div class="decision-panel">
+          <label for="note"><strong>Clerk decision note</strong> <span class="ev">${j.verdict === "ok" ? "(optional)" : "(required to approve a flagged invoice, min 5 chars)"}</span></label>
+          <textarea id="note" rows="2" placeholder="Record why this invoice is approved or rejected…"></textarea>
+          <div class="row">
+            <button class="primary" id="approve">Approve</button>
+            <button class="danger" id="reject">Reject</button>
+            <span id="decided" class="ev"></span>
+          </div>
+        </div>
+      </div>
+
+      <aside class="preview-box" aria-label="Original document preview">
+        <div class="preview-head">
+          <span>Original document</span>
+          <span>${esc(j.filename)}</span>
+        </div>
+        <div class="preview-body">${preview}</div>
+      </aside>
     </div>`;
   $("#approve").onclick = () => decide("approved");
   $("#reject").onclick = () => decide("rejected");
@@ -163,8 +523,16 @@ async function loadHistory() {
   const r = await fetch("/api/history", { headers: headers() });
   if (!r.ok) return;
   const rows = await r.json();
-  $("#hist").innerHTML = rows.map((x) => `<tr><td>${esc(x.label)}</td><td>${esc(x.vendor ?? "—")}</td>
-    <td class="num">${money(x.total)}</td><td>${esc(x.verdict.replace("_", " "))}</td><td>${esc(x.status)}</td></tr>`).join("");
+  $("#hist-count").textContent = rows.length ? `${rows.length} checked` : "";
+  $("#hist").innerHTML = rows.length
+    ? rows.map((x) => `<tr>
+        <td>${esc(x.label)}</td>
+        <td>${esc(x.vendor ?? "—")}</td>
+        <td class="num">${money(x.total, x.currency)}</td>
+        <td><span class="badge ${esc(x.verdict)}">${esc(x.verdict.replace(/_/g, " "))}</span></td>
+        <td><span class="badge ${esc(x.status)}">${esc(x.status)}</span></td>
+      </tr>`).join("")
+    : '<tr><td colspan="5" class="ev">No invoices checked yet in this session.</td></tr>';
 }
 loadHistory();
 </script>

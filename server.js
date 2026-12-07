@@ -23,7 +23,7 @@ app.use("/api", (req, res, next) => {
   next();
 });
 
-const summary = (r) => ({ id: r.id, label: r.label, status: r.status, verdict: r.verdict, total: r.total, vendor: r.vendor });
+const summary = (r) => ({ id: r.id, label: r.label, status: r.status, verdict: r.verdict, total: r.total, currency: r.currency ?? "GBP", vendor: r.vendor });
 
 app.post("/api/extract", upload.single("invoice"), async (req, res) => {
   try {
@@ -46,6 +46,7 @@ app.post("/api/extract", upload.single("invoice"), async (req, res) => {
       vendorKey: normVendor(f.vendor_name?.value ?? ""),
       invNoKey: normInvoiceNo(f.invoice_number?.value ?? ""),
       total: f.total?.value ?? null,
+      currency: f.currency?.value ?? "GBP",
       date: f.invoice_date?.value ?? null,
       verdict,
       status: "pending",

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Invoice Checker logo">
+  <rect width="64" height="64" rx="14" fill="#163A70"/>
+  <path d="M18 14h19l11 11v25a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V18a4 4 0 0 1 4-4Z" fill="#FFFFFF"/>
+  <path d="M37 14v8a3 3 0 0 0 3 3h8" fill="#DCE6F5"/>
+  <path d="M21 26h13M21 33h18M21 40h10" stroke="#94A3B8" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="44" cy="44" r="12" fill="#0F766E" stroke="#163A70" stroke-width="2.5"/>
+  <path d="m39 44 3.4 3.4L49.5 40" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
